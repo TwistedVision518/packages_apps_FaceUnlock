@@ -45,6 +45,7 @@ class CameraXService(
     private var frameBitmap: Bitmap? = null
     private var surfaceProvider: Preview.SurfaceProvider? = null
     private var isBound = false
+    @Volatile private var isStopped = false
 
     private val targetSize: Size by lazy { Size(640, 480) }
 
@@ -60,11 +61,15 @@ class CameraXService(
     }
 
     fun start(frameCallback: FrameCallback) {
+        isStopped = false
         callback = frameCallback
         val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
         
         cameraProviderFuture.addListener({
             try {
+                if (isStopped) {
+                    return@addListener
+                }
                 cameraProvider = cameraProviderFuture.get()
                 bindCamera()
             } catch (e: Exception) {
@@ -244,12 +249,19 @@ class CameraXService(
 
     fun stop() {
         logD("Stopping camera")
+        isStopped = true
+        callback = null
         mainHandler.post {
+            val provider = cameraProvider
             isBound = false
+            try {
+                provider?.unbindAll()
+            } catch (e: Exception) {
+                logD("Failed to unbind camera: ${e.message}")
+            }
             cameraProvider = null
             imageAnalysis = null
             preview = null
-            callback = null
             frameBitmap = null
             surfaceProvider = null
             try {

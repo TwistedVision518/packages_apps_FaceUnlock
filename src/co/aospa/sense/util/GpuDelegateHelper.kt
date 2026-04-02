@@ -18,7 +18,7 @@ object GpuDelegateHelper {
             if (compatList.isDelegateSupportedOnThisDevice) {
                 GpuDelegate(compatList.bestOptionsForThisDevice)
             } else {
-                GpuDelegate()
+                null
             }
         } catch (e: Exception) {
             Log.e("GpuDelegateHelper", "Failed to create GPU delegate", e)
