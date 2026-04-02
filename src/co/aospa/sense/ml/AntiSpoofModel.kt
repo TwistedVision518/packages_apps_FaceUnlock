@@ -97,7 +97,7 @@ class AntiSpoofModel(context: Context) : Loggable {
                 + leaf_node_mask[0][2] + ", " + leaf_node_mask[0][3] + ", " + leaf_node_mask[0][4] + ", "
                 + leaf_node_mask[0][5] + ", " + leaf_node_mask[0][6] + ", " + leaf_node_mask[0][7] + "]")
 
-        val score = leaf_score1(clss_pred, leaf_node_mask)
+        val score = leafScore(clss_pred, leaf_node_mask)
 
         val isSpoof = score > THRESHOLD
 
@@ -106,10 +106,28 @@ class AntiSpoofModel(context: Context) : Loggable {
         Result(isSpoof, score)
     }
 
-    private fun leaf_score1(clss_pred: Array<FloatArray>, leaf_node_mask: Array<FloatArray>): Float {
+    // The anti-spoof model's route output behaves like a selector on this device rather than a
+    // well-scaled probability vector. Normalize positive route weights before combining them so
+    // we score the selected leaf instead of multiplying by large route magnitudes.
+    private fun leafScore(clssPred: Array<FloatArray>, leafNodeMask: Array<FloatArray>): Float {
+        var weightSum = 0f
+        for (i in 0 until 8) {
+            val weight = leafNodeMask[0][i]
+            if (weight > 0f) {
+                weightSum += weight
+            }
+        }
+
+        if (weightSum <= 0f) {
+            return abs(clssPred[0][ROUTE_INDEX])
+        }
+
         var score = 0f
         for (i in 0 until 8) {
-            score += abs(clss_pred[0][i]) * leaf_node_mask[0][i]
+            val weight = leafNodeMask[0][i]
+            if (weight > 0f) {
+                score += abs(clssPred[0][i]) * (weight / weightSum)
+            }
         }
         return score
     }
@@ -177,6 +195,6 @@ class AntiSpoofModel(context: Context) : Loggable {
         const val ROUTE_INDEX = 6
 
         const val LAPLACE_THRESHOLD = 50
-        const val LAPLACIAN_THRESHOLD = 500
+        const val LAPLACIAN_THRESHOLD = 150
     }
 }
